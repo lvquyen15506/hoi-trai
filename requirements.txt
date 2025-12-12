@@ -1,0 +1,19 @@
+# Node.js & npm
+nodejs>=18.0.0
+npm>=9.0.0
+
+# MongoDB
+mongodb>=6.0 (recommended 8.0+)
+
+# PM2 Process Manager
+pm2@latest
+
+# Nginx (optional - reverse proxy)
+nginx
+
+# Git
+git
+
+# Build Tools
+build-essential (Ubuntu/Debian)
+gcc-c++ make (CentOS/RHEL)

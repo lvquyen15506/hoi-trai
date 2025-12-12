@@ -1,0 +1,150 @@
+<div class="header">
+    <h1>👥 CTV Dashboard</h1>
+    <div class="user-info">
+        <span>{{user.name}} ({{user.email}})</span>
+        <button onclick="logout()" class="btn-logout">Đăng xuất</button>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon">📸</div>
+        <div class="stat-number">{{stats.totalCheckins}}</div>
+        <div class="stat-label">Tổng Check-in</div>
+        <div class="stat-today">Hôm nay: {{stats.todayCheckins}}</div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon">🎁</div>
+        <div class="stat-number">{{stats.totalRedeemed}}</div>
+        <div class="stat-label">Đã Đổi Quà</div>
+        <div class="stat-today">Hôm nay: {{stats.todayRedeemed}}</div>
+    </div>
+</div>
+
+<div class="actions">
+    <a href="/ctv/redeem" class="action-btn primary">
+        <span class="icon">📱</span>
+        <span class="text">Quét QR Code</span>
+    </a>
+
+    <a href="/ctv/checkins" class="action-btn">
+        <span class="icon">📷</span>
+        <span class="text">Xem Check-in</span>
+    </a>
+</div>
+
+<style>
+    .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 30px;
+        padding-bottom: 20px;
+        border-bottom: 2px solid #eee;
+    }
+
+    .user-info {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+
+    .btn-logout {
+        padding: 8px 16px;
+        background: #f44336;
+        color: white;
+        text-decoration: none;
+        border-radius: 6px;
+        font-size: 14px;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin-bottom: 40px;
+    }
+
+    .stat-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 30px;
+        border-radius: 15px;
+        text-align: center;
+    }
+
+    .stat-icon {
+        font-size: 48px;
+        margin-bottom: 15px;
+    }
+
+    .stat-number {
+        font-size: 48px;
+        font-weight: bold;
+        margin-bottom: 10px;
+    }
+
+    .stat-label {
+        font-size: 18px;
+        margin-bottom: 10px;
+        opacity: 0.9;
+    }
+
+    .stat-today {
+        font-size: 14px;
+        opacity: 0.8;
+        background: rgba(255, 255, 255, 0.2);
+        padding: 5px 10px;
+        border-radius: 12px;
+        display: inline-block;
+    }
+
+    .actions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+    }
+
+    .action-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 15px;
+        padding: 40px 20px;
+        background: white;
+        border: 2px solid #eee;
+        border-radius: 15px;
+        text-decoration: none;
+        color: #333;
+        transition: all 0.3s;
+    }
+
+    .action-btn:hover {
+        border-color: #667eea;
+        transform: translateY(-5px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    }
+
+    .action-btn.primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+    }
+
+    .action-btn .icon {
+        font-size: 48px;
+    }
+
+    .action-btn .text {
+        font-size: 18px;
+        font-weight: 600;
+    }
+</style>
+
+<script>
+    async function logout() {
+        await fetch('/auth/logout', { method: 'POST' })
+        window.location.href = '/'
+    }
+</script>

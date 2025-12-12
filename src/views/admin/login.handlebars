@@ -1,0 +1,46 @@
+<div class="card">
+    <h1 class="text-center" style="color: #2d3748;">Admin Login</h1>
+
+    <form id="loginForm" style="margin-top: 30px;">
+        <label>Email</label>
+        <input type="email" id="email" required>
+
+        <label>Password</label>
+        <input type="password" id="password" required>
+
+        <button type="submit" class="btn btn-primary" style="margin-top: 20px;">Login</button>
+    </form>
+
+    <div id="error" class="hidden"></div>
+</div>
+
+<script>
+    const form = document.getElementById('loginForm');
+    const error = document.getElementById('error');
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        try {
+            const res = await fetch('/admin/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email: document.getElementById('email').value,
+                    password: document.getElementById('password').value
+                })
+            });
+
+            const data = await res.json();
+
+            if (data.success) {
+                window.location.href = '/admin/redeem';
+            } else {
+                throw new Error(data.error);
+            }
+        } catch (err) {
+            error.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+            error.classList.remove('hidden');
+        }
+    });
+</script>

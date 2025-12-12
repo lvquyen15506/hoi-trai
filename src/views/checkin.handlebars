@@ -1,0 +1,179 @@
+<div class="card">
+    <div style="margin-bottom: 20px;">
+        <a href="/" class="btn btn-primary">← Quay lại Trang chủ</a>
+    </div>
+    <h1>📸 Check-in</h1>
+
+    {{#if canCheckin}}
+    <p class="text-sm" style="margin: 16px 0;">Take a photo to check-in and earn 1 spin!</p>
+
+    <div id="cameraSection">
+        <video id="video" autoplay playsinline style="display: block;"></video>
+        <canvas id="canvas" style="display: none;"></canvas>
+        <img id="preview"
+            style="display: none; width: 100%; max-width: 640px; border-radius: 8px; margin-bottom: 16px;">
+
+        <div id="captureButtons">
+            <button id="captureBtn" class="btn btn-primary">📸 Capture Photo</button>
+        </div>
+
+        <div id="reviewButtons" style="display: none;">
+            <button id="retakeBtn" class="btn" style="background: #718096; margin-right: 12px;">🔄 Retake</button>
+            <button id="submitBtn" class="btn btn-primary">✅ Submit</button>
+        </div>
+
+        <div id="loading" class="hidden">
+            <div class="spinner"></div>
+            <p class="text-center text-sm">Uploading...</p>
+        </div>
+    </div>
+
+    <div id="result" class="hidden"></div>
+    {{else}}
+    <div class="alert alert-info">
+        <p>You can check-in again at:</p>
+        <p style="font-weight: 600; margin-top: 8px;">{{formatDate nextCheckinAt}}</p>
+    </div>
+    {{/if}}
+
+    <div style="margin-top: 20px; text-align: center;">
+        <p class="text-sm">Available spins: <strong>{{spinsAvailable}}</strong></p>
+    </div>
+</div>
+
+{{#if canCheckin}}
+<script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const preview = document.getElementById('preview');
+    const captureBtn = document.getElementById('captureBtn');
+    const retakeBtn = document.getElementById('retakeBtn');
+    const submitBtn = document.getElementById('submitBtn');
+    const captureButtons = document.getElementById('captureButtons');
+    const reviewButtons = document.getElementById('reviewButtons');
+    const loading = document.getElementById('loading');
+    const result = document.getElementById('result');
+
+    let capturedBlob = null;
+
+    // Start camera
+    async function startCamera() {
+        try {
+            // Check if getUserMedia is supported
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error('Camera API not supported. Please use HTTPS or localhost.');
+            }
+
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'user' },
+                audio: false
+            });
+            video.srcObject = stream;
+            console.log('Camera started successfully');
+        } catch (error) {
+            console.error('Camera error:', error);
+            const errorMsg = error.name === 'NotAllowedError'
+                ? 'Bạn cần cho phép truy cập camera trong cài đặt trình duyệt.'
+                : error.name === 'NotFoundError'
+                    ? 'Không tìm thấy camera trên thiết bị này.'
+                    : 'Không thể truy cập camera. Vui lòng sử dụng HTTPS hoặc localhost.\n\nLỗi: ' + error.message;
+
+            result.innerHTML = `
+                <div class="alert alert-error">
+                    <h3>❌ Lỗi Camera</h3>
+                    <p style="margin: 12px 0;">${errorMsg}</p>
+                    <p class="text-sm" style="margin-top: 16px;">
+                        <strong>Giải pháp:</strong><br>
+                        • Truy cập qua HTTPS thay vì HTTP<br>
+                        • Hoặc cho phép camera trong cài đặt trình duyệt<br>
+                        • Hoặc sử dụng trực tiếp trên máy chủ (localhost)
+                    </p>
+                </div>
+            `;
+            result.classList.remove('hidden');
+            captureBtn.disabled = true;
+        }
+    }
+
+    console.log('Starting camera...');
+    startCamera();
+
+    // Capture photo
+    captureBtn.addEventListener('click', () => {
+        // Capture to canvas
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0);
+
+        // Show preview
+        canvas.toBlob((blob) => {
+            capturedBlob = blob;
+            const url = URL.createObjectURL(blob);
+            preview.src = url;
+            preview.style.display = 'block';
+            video.style.display = 'none';
+            captureButtons.style.display = 'none';
+            reviewButtons.style.display = 'block';
+        }, 'image/jpeg', 0.8);
+    });
+
+    // Retake photo
+    retakeBtn.addEventListener('click', () => {
+        preview.style.display = 'none';
+        video.style.display = 'block';
+        captureButtons.style.display = 'block';
+        reviewButtons.style.display = 'none';
+        capturedBlob = null;
+    });
+
+    // Submit photo
+    submitBtn.addEventListener('click', async () => {
+        try {
+            loading.classList.remove('hidden');
+            reviewButtons.style.display = 'none';
+
+            // Upload photo to server
+            const formData = new FormData();
+            formData.append('photo', capturedBlob, 'checkin.jpg');
+
+            const uploadRes = await fetch('/api/checkins/upload-photo', {
+                method: 'POST',
+                body: formData
+            });
+            const uploadData = await uploadRes.json();
+
+            if (!uploadData.success) {
+                throw new Error(uploadData.error);
+            }
+
+            // Create checkin
+            const checkinRes = await fetch('/api/checkins', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    photoKey: uploadData.photoKey,
+                    photoUrl: uploadData.photoUrl,
+                    consentMarketing: true
+                })
+            });
+
+            const checkinData = await checkinRes.json();
+
+            if (checkinData.success) {
+                result.innerHTML = '<div class="alert alert-success">✅ Check-in successful! You earned 1 spin!</div>';
+                result.classList.remove('hidden');
+                setTimeout(() => window.location.href = '/spin', 2000);
+            } else {
+                throw new Error(checkinData.error);
+            }
+        } catch (error) {
+            result.innerHTML = `<div class="alert alert-error">❌ ${error.message}</div>`;
+            result.classList.remove('hidden');
+            reviewButtons.style.display = 'block';
+        } finally {
+            loading.classList.add('hidden');
+        }
+    });
+</script>
+{{/if}}

@@ -1,0 +1,39 @@
+<div class="card">
+    <div style="margin-bottom: 20px;">
+        <a href="/" class="btn btn-primary" style="width: 100%;">← Quay lại Trang chủ</a>
+    </div>
+
+    <h1>📜 My History</h1>
+
+    <div style="margin: 20px 0;">
+        <h3 style="color: #667eea; margin-bottom: 12px;">Recent Check-ins</h3>
+        {{#if checkins.length}}
+        {{#each checkins}}
+        <div class="card" style="background: #f7fafc; padding: 12px; margin-bottom: 8px;">
+            <p class="text-sm">{{formatDate createdAt}}</p>
+            <img src="{{photoUrl}}" alt="Check-in" style="max-width: 200px; border-radius: 8px; margin-top: 8px;">
+        </div>
+        {{/each}}
+        {{else}}
+        <p class="text-sm" style="color: #718096;">No check-ins yet.</p>
+        {{/if}}
+    </div>
+
+    <div style="margin: 20px 0;">
+        <h3 style="color: #9f7aea; margin-bottom: 12px;">Recent Spins</h3>
+        {{#if spins.length}}
+        {{#each spins}}
+        <div class="card" style="background: #f7fafc; padding: 12px; margin-bottom: 8px;">
+            <p class="text-sm">{{formatDate createdAt}}</p>
+            {{#if rewardId}}
+            <p style="font-weight: 600; color: #48bb78;">🎁 Won: {{rewardId.name}}</p>
+            {{else}}
+            <p style="color: #718096;">No prize</p>
+            {{/if}}
+        </div>
+        {{/each}}
+        {{else}}
+        <p class="text-sm" style="color: #718096;">No spins yet.</p>
+        {{/if}}
+    </div>
+</div>

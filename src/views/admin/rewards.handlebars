@@ -1,0 +1,314 @@
+<div class="card">
+    <h1>Manage Rewards</h1>
+
+    <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+        <button class="btn btn-primary" onclick="showCreateForm()">+ Create New Reward</button>
+        <button class="btn btn-secondary" onclick="syncWheel()">🔄 Sync to Wheel</button>
+    </div>
+
+    <div id="createForm" class="hidden"
+        style="margin-top: 20px; padding: 20px; background: #f7fafc; border-radius: 8px;">
+        <h3>Create Reward</h3>
+        <form id="rewardForm">
+            <label>Name *</label>
+            <input type="text" id="name" required>
+
+            <label>Description *</label>
+            <textarea id="description" rows="3" required></textarea>
+
+            <label>Image URL</label>
+            <input type="url" id="imageUrl">
+
+            <label>Usage Count *</label>
+            <input type="number" id="usageCount" value="1" min="1" required>
+
+            <label>Default Weight (%) *</label>
+            <input type="number" id="defaultWeight" value="10" min="0" max="100" required>
+            <small style="color: #666; display: block; margin-top: 5px;">Tỷ lệ xuất hiện khi thêm vào vòng quay
+                (0-100)</small>
+
+            <div style="margin: 15px 0;">
+                <label style="display: flex; align-items: center; cursor: pointer;">
+                    <input type="checkbox" id="isReward" checked style="width: auto; margin-right: 10px;">
+                    <span>Là phần thưởng (nếu bỏ check sẽ chỉ hiển thông báo)</span>
+                </label>
+            </div>
+
+            <label>Expire After (hours)</label>
+            <input type="number" id="expireAfterHours" min="1">
+
+            <button type="submit" class="btn btn-success">Create</button>
+            <button type="button" class="btn btn-gray" onclick="hideCreateForm()">Cancel</button>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table style="margin-top: 20px;">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Description</th>
+                    <th>Type</th>
+                    <th>Usage Count</th>
+                    <th>Probability (%)</th>
+                    <th>Expire</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#each rewards}}
+                <tr>
+                    <td>{{name}}</td>
+                    <td>{{description}}</td>
+                    <td>
+                        <select onchange="updateRewardType(event, '{{_id}}', this.value)"
+                            style="padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;">
+                            <option value="true" {{#if isReward}}selected{{/if}}>🎁 Reward</option>
+                            <option value="false" {{#unless isReward}}selected{{/unless}}>💬 Noty</option>
+                        </select>
+                    </td>
+                    <td>{{usageCount}}</td>
+                    <td>
+                        <input type="number" value="{{#if probability}}{{probability}}{{else}}0{{/if}}" min="0"
+                            max="100" step="0.1"
+                            style="width: 70px; padding: 5px; border: 1px solid #ddd; border-radius: 4px;"
+                            onchange="updateProbability(event, '{{_id}}', this.value)" title="Xác suất trúng (%)">
+                        <label style="display: inline-block; margin-left: 5px; cursor: pointer;" title="Khoá xác suất">
+                            <input type="checkbox" {{#if probabilityLocked}}checked{{/if}}
+                                onchange="toggleLock('{{_id}}', this.checked)" style="cursor: pointer;">
+                            🔒
+                        </label>
+                    </td>
+                    <td>{{#if expireAfterHours}}{{expireAfterHours}}h{{else}}-{{/if}}</td>
+                    <td>
+                        <button class="btn btn-danger" onclick="deleteReward('{{_id}}')" )>Delete</button>
+                    </td>
+                </tr>
+                {{/each}}
+            </tbody>
+        </table>
+    </div>
+
+    <div style="margin-top: 15px; text-align: right;">
+        <button class="btn btn-secondary" onclick="autoBalance()">⚖️ Chia đều xác suất cho phần không khoá</button>
+    </div>
+</div>
+
+<script>
+    function showCreateForm() {
+        document.getElementById('createForm').classList.remove('hidden');
+    }
+
+    function hideCreateForm() {
+        document.getElementById('createForm').classList.add('hidden');
+        document.getElementById('rewardForm').reset();
+    }
+
+    document.getElementById('rewardForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const data = {
+            name: document.getElementById('name').value,
+            description: document.getElementById('description').value,
+            imageUrl: document.getElementById('imageUrl').value || undefined,
+            usageCount: parseInt(document.getElementById('usageCount').value),
+            defaultWeight: parseInt(document.getElementById('defaultWeight').value) || 10,
+            isReward: document.getElementById('isReward').checked,
+            expireAfterHours: parseInt(document.getElementById('expireAfterHours').value) || undefined
+        }; try {
+            const res = await fetch('/api/admin/rewards', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            const result = await res.json();
+
+            if (result.success) {
+                location.reload();
+            } else {
+                alert('Error: ' + result.error);
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    });
+
+    async function deleteReward(id) {
+        if (!confirm('Are you sure?')) return;
+
+        try {
+            const res = await fetch(`/api/admin/rewards/${id}`, {
+                method: 'DELETE'
+            });
+
+            const result = await res.json();
+
+            if (result.success) {
+                location.reload();
+            } else {
+                alert('Error: ' + result.error);
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    }
+
+    async function updateWeight(event, id, weight) {
+        const weightNum = parseInt(weight);
+        if (isNaN(weightNum) || weightNum < 0 || weightNum > 100) {
+            alert('Tỷ lệ phải từ 0-100');
+            location.reload();
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/admin/rewards/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ defaultWeight: weightNum })
+            });
+
+            const result = await res.json();
+
+            if (result.success) {
+                // Show success feedback
+                const input = event.target;
+                const originalBg = input.style.backgroundColor;
+                input.style.backgroundColor = '#d4edda';
+                setTimeout(() => {
+                    input.style.backgroundColor = originalBg;
+                }, 500);
+            } else {
+                alert('Error: ' + result.error);
+                location.reload();
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+            location.reload();
+        }
+    }
+
+    async function updateProbability(event, id, probability) {
+        const probNum = parseFloat(probability);
+        if (isNaN(probNum) || probNum < 0 || probNum > 100) {
+            alert('Xác suất phải từ 0-100');
+            location.reload();
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/admin/rewards/${id}/probability`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ probability: probNum })
+            });
+
+            const result = await res.json();
+
+            if (result.success) {
+                // Reload to show updated probabilities
+                location.reload();
+            } else {
+                alert('Error: ' + result.error);
+                location.reload();
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+            location.reload();
+        }
+    }
+
+    async function toggleLock(id, locked) {
+        try {
+            const res = await fetch(`/api/admin/rewards/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ probabilityLocked: locked })
+            });
+
+            const result = await res.json();
+
+            if (!result.success) {
+                alert('Error: ' + result.error);
+                location.reload();
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+            location.reload();
+        }
+    }
+
+    async function updateRewardType(event, id, isReward) {
+        const isRewardBool = isReward === 'true';
+
+        try {
+            const res = await fetch(`/api/admin/rewards/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ isReward: isRewardBool })
+            });
+
+            const result = await res.json();
+
+            if (result.success) {
+                // Show success feedback
+                const select = event.target;
+                const originalBg = select.style.backgroundColor;
+                select.style.backgroundColor = '#d4edda';
+                setTimeout(() => {
+                    select.style.backgroundColor = originalBg;
+                }, 500);
+            } else {
+                alert('Error: ' + result.error);
+                location.reload();
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+            location.reload();
+        }
+    }
+
+    async function syncWheel() {
+        if (!confirm('Đồng bộ tất cả rewards vào vòng quay?')) return;
+
+        try {
+            const res = await fetch('/api/admin/rewards/sync', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            });
+
+            const result = await res.json();
+
+            if (result.success) {
+                alert('✅ Đã đồng bộ thành công!');
+            } else {
+                alert('Error: ' + result.error);
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    }
+
+    async function autoBalance() {
+        if (!confirm('Tự động chia đều xác suất cho các reward không bị khoá?')) return;
+
+        try {
+            const res = await fetch('/api/admin/rewards/auto-balance', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            });
+
+            const result = await res.json();
+
+            if (result.success) {
+                alert('✅ Đã cân bằng xác suất thành công!');
+                location.reload();
+            } else {
+                alert('Error: ' + result.error);
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    }
+</script>

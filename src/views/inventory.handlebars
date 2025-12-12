@@ -1,0 +1,174 @@
+<div class="card">
+    <div style="margin-bottom: 20px;">
+        <a href="/" class="btn btn-primary" style="width: 100%;">← Quay lại Trang chủ</a>
+    </div>
+
+    <h1>🎁 My Inventory</h1>
+
+    <div style="margin: 20px 0;">
+        <h3 style="color: #48bb78; margin-bottom: 12px;">Unused Items ({{unused.length}})</h3>
+        {{#if unused.length}}
+        {{#each unused}}
+        <div class="card" style="background: #f7fafc; padding: 16px; margin-bottom: 12px;">
+            <h4 style="color: #2d3748;">{{rewardId.name}}</h4>
+            <p class="text-sm" style="margin: 8px 0;">{{rewardId.description}}</p>
+            <p class="text-sm">Remaining uses: <strong>{{remainingUses}}</strong></p>
+            {{#if expireAt}}
+            <p class="text-sm">Expires: {{formatDate expireAt}}</p>
+            {{/if}}
+            <button class="btn btn-primary" onclick="useItem('{{_id}}')">Use Now</button>
+        </div>
+        {{/each}}
+        {{else}}
+        <p class="text-sm" style="color: #718096;">No unused items. Play to win prizes!</p>
+        {{/if}}
+    </div>
+
+    <div style="margin: 20px 0;">
+        <h3 style="color: #718096; margin-bottom: 12px;">Used Items ({{used.length}})</h3>
+        {{#if used.length}}
+        {{#each used}}
+        <div class="card" style="background: #f7fafc; padding: 16px; margin-bottom: 12px; opacity: 0.6;">
+            <h4 style="color: #2d3748;">{{rewardId.name}}</h4>
+            <p class="text-sm">✓ Used</p>
+        </div>
+        {{/each}}
+        {{/if}}
+    </div>
+</div>
+
+<div id="qrModal" class="hidden"
+    style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); display: none; align-items: center; justify-content: center; z-index: 1000;">
+    <div class="card"
+        style="max-width: 400px; text-align: center; background: white; padding: 30px; border-radius: 12px;">
+        <h2 style="margin-bottom: 16px;">Show this QR to staff</h2>
+        <div id="qrCode" style="display: flex; justify-content: center; margin: 20px 0;"></div>
+        <p class="text-sm" style="margin: 16px 0; color: #e53e3e; font-size: 18px; font-weight: 600;">
+            Expires in <span id="countdown">10:00</span>
+        </p>
+        <button class="btn btn-gray" onclick="closeModal()" style="width: 100%; padding: 12px;">Close</button>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+    let modal, qrCode, countdown, countdownInterval, statusCheckInterval;
+    let currentToken = null;
+
+    // Wait for DOM and QRCode library to load
+    window.addEventListener('DOMContentLoaded', () => {
+        modal = document.getElementById('qrModal');
+        qrCode = document.getElementById('qrCode');
+        countdown = document.getElementById('countdown');
+    });
+
+    async function checkTokenStatus(token) {
+        try {
+            const res = await fetch(`/api/redeem-tokens/${token}/status`);
+            const data = await res.json();
+
+            if (data.used) {
+                // Token đã được sử dụng - dừng intervals
+                clearInterval(statusCheckInterval);
+                clearInterval(countdownInterval);
+
+                // Thay đổi nội dung modal thành thông báo thành công
+                modal.querySelector('.card').innerHTML = `
+                    <div style="text-align: center; padding: 40px 20px;">
+                        <div style="font-size: 64px; margin-bottom: 20px;">✅</div>
+                        <h2 style="color: #48bb78; margin-bottom: 16px;">Nhận quà thành công!</h2>
+                        <p style="color: #2d3748; font-size: 16px;">Đang tải lại trang...</p>
+                    </div>
+                `;
+
+                // Reload trang sau 1.5 giây
+                setTimeout(() => location.reload(), 1500);
+            }
+        } catch (error) {
+            console.error('Error checking token status:', error);
+        }
+    }
+
+    async function useItem(inventoryId) {
+        // Check if QRCode is loaded
+        if (typeof QRCode === 'undefined') {
+            alert('QR code library is still loading. Please try again.');
+            return;
+        }
+        try {
+            const res = await fetch('/api/redeem-tokens', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ inventoryId })
+            });
+
+            const data = await res.json();
+
+            if (data.success) {
+                // Clear previous QR
+                qrCode.innerHTML = '';
+                currentToken = data.token;
+
+                // Generate QR code using QRCode.js
+                new QRCode(qrCode, {
+                    text: data.token,
+                    width: 250,
+                    height: 250,
+                    colorDark: '#000000',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.H
+                });                // Show modal
+                modal.style.display = 'flex';
+                modal.classList.remove('hidden');
+
+                // Bắt đầu kiểm tra trạng thái token mỗi 2 giây
+                if (statusCheckInterval) {
+                    clearInterval(statusCheckInterval);
+                }
+                statusCheckInterval = setInterval(() => {
+                    checkTokenStatus(data.token);
+                }, 2000);
+
+                // Start countdown
+                const expireAt = new Date(data.expireAt);
+
+                if (countdownInterval) {
+                    clearInterval(countdownInterval);
+                }
+
+                countdownInterval = setInterval(() => {
+                    const remaining = Math.max(0, Math.floor((expireAt - new Date()) / 1000));
+                    const minutes = Math.floor(remaining / 60);
+                    const seconds = remaining % 60;
+                    countdown.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+                    if (remaining <= 0) {
+                        clearInterval(countdownInterval);
+                        closeModal();
+                        alert('QR code expired');
+                        location.reload();
+                    }
+                }, 1000);
+            } else {
+                alert('Error: ' + data.error);
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    }
+
+    function closeModal() {
+        modal.style.display = 'none';
+        modal.classList.add('hidden');
+        if (countdownInterval) {
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+        }
+        if (statusCheckInterval) {
+            clearInterval(statusCheckInterval);
+            statusCheckInterval = null;
+        }
+        qrCode.innerHTML = '';
+        currentToken = null;
+    }
+</script>

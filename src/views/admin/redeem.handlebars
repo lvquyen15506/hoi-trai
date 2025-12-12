@@ -1,0 +1,201 @@
+<div class="container mt-4">
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <h2>📷 Quét QR Code</h2>
+            <p class="text-muted">Quét mã QR để đổi quà cho khách hàng</p>
+        </div>
+        <div class="col-md-6 text-end">
+            <a href="/admin/dashboard" class="btn btn-secondary">← Dashboard</a>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow">
+                <div class="card-body text-center">
+                    <!-- Camera Preview -->
+                    <div class="position-relative mb-3" style="max-width: 100%; margin: 0 auto;">
+                        <video id="video" class="w-100 rounded"
+                            style="max-width: 500px; background: #000; aspect-ratio: 1/1;"></video>
+                        <div id="scanLine" class="position-absolute w-100"
+                            style="top: 50%; left: 0; height: 2px; background: linear-gradient(90deg, transparent, #00ff00, transparent); animation: scan 2s infinite;">
+                        </div>
+                    </div>
+
+                    <!-- Status Info -->
+                    <div id="statusInfo" class="alert alert-info">
+                        <i class="bi bi-camera-fill"></i> Đang khởi động camera...
+                    </div>
+
+                    <!-- Result Display -->
+                    <div id="result"></div>
+                </div>
+            </div>
+
+            <!-- Instructions -->
+            <div class="card mt-3">
+                <div class="card-body">
+                    <h6 class="card-title">📋 Hướng dẫn</h6>
+                    <ul class="mb-0 text-start" style="font-size: 0.9rem;">
+                        <li>Đưa mã QR vào giữa khung hình</li>
+                        <li>Giữ camera ổn định để quét</li>
+                        <li>Đảm bảo đủ ánh sáng</li>
+                        <li>Mã QR sẽ tự động được xử lý khi quét thành công</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    @keyframes scan {
+
+        0%,
+        100% {
+            top: 10%;
+            opacity: 0;
+        }
+
+        50% {
+            top: 90%;
+            opacity: 1;
+        }
+    }
+
+    #video {
+        border: 3px solid #e2e8f0;
+    }
+
+    .alert-success {
+        background-color: #d4edda;
+        border-color: #c3e6cb;
+        color: #155724;
+        animation: slideIn 0.3s ease-out;
+    }
+
+    .alert-danger {
+        background-color: #f8d7da;
+        border-color: #f5c6cb;
+        color: #721c24;
+        animation: slideIn 0.3s ease-out;
+    }
+
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(-20px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .reward-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 2rem;
+        border-radius: 1rem;
+        margin: 1rem 0;
+    }
+</style>
+
+<script src="https://unpkg.com/@zxing/library@latest"></script>
+<script>
+    const video = document.getElementById('video');
+    const result = document.getElementById('result');
+    const statusInfo = document.getElementById('statusInfo');
+    const codeReader = new ZXing.BrowserQRCodeReader();
+    let isProcessing = false;
+
+    async function startScanner() {
+        try {
+            statusInfo.innerHTML = '<i class="bi bi-camera-fill"></i> Đang tìm camera...';
+
+            const devices = await codeReader.listVideoInputDevices();
+
+            if (devices.length === 0) {
+                throw new Error('Không tìm thấy camera');
+            }
+
+            statusInfo.innerHTML = '<i class="bi bi-qr-code-scan"></i> Sẵn sàng quét mã QR';
+            statusInfo.className = 'alert alert-success';
+
+            const selectedDeviceId = devices[0].deviceId;
+
+            codeReader.decodeFromVideoDevice(selectedDeviceId, 'video', async (qrResult, err) => {
+                if (qrResult && !isProcessing) {
+                    isProcessing = true;
+                    const token = qrResult.text;
+                    await redeemToken(token);
+                }
+            });
+        } catch (error) {
+            statusInfo.innerHTML = `<i class="bi bi-exclamation-triangle-fill"></i> Lỗi: ${error.message}`;
+            statusInfo.className = 'alert alert-danger';
+        }
+    }
+
+    async function redeemToken(token) {
+        try {
+            result.innerHTML = `
+                <div class="alert alert-info">
+                    <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                    <span>Đang xử lý...</span>
+                </div>
+            `;
+
+            const res = await fetch('/api/admin/redeem', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token })
+            });
+
+            const data = await res.json();
+
+            if (data.success) {
+                result.innerHTML = `
+                    <div class="reward-card text-center">
+                        <div style="font-size: 3rem; margin-bottom: 1rem;">✅</div>
+                        <h3 style="font-size: 1.5rem; margin-bottom: 0.5rem;">Đổi quà thành công!</h3>
+                        <h4 style="font-size: 1.8rem; font-weight: bold; margin: 1rem 0;">${data.reward.name}</h4>
+                        <p style="font-size: 1.1rem; opacity: 0.9;">${data.reward.description}</p>
+                        <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.3);">
+                            <small style="opacity: 0.8;">
+                                <i class="bi bi-clock"></i> ${new Date(data.redeemedAt).toLocaleString('vi-VN')}
+                            </small>
+                        </div>
+                    </div>
+                `;
+
+                // Play success sound (optional)
+                const audio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuBzvLZiTYIGGe77OWaTRALUKXi8LVkGwU5j9fyz3krBSh+zPLaizsKFFm06+qnVBMJRp/g8r5sIAUsgs/y2Ik2CBdou+3qm0wQC1Ck4fC1ZBsGOI7X8dB5KwUofszy2os7ChRZtOvqp1QTCUSe4PK/bCAFLIPP8tiIOQYYabzs6ppNDwtQpOHwtWQbBjiO1/HQeSsFKH3M8tuLOwoUWLTr6qdUEwlDnt/yvmwhBS2Dz/PYiDkGF2m87OqaTQ4LUKPh8LVjGwY5jdfx0HksBS5/zfPcizsKEle06uqoVRIJRJ7f8r9sIQUtg8/z2Ig5BhdpvOzqmk0OC1Cj4fC1YxsGOY3X8dB5LAUuf83z3Is7ChFXtOrqqFUSCUSe3/K/bCAFLYPP89iIOQYXabzs6ppNDgtQo+HwtWMbBzmN1/HQeSwFL3/O8uCOPAoQVbPp6qhUEQlEneDyvmwgBS6E0fPYiDkGFmq/7eubTQ4KVKXi8bVkGwY6kNny0XotBS+A0fLfizwKEFWz6eqoVBEJQ53f8r5sIAUuhNHz2Ig6BxVqv+3rm00PClSl4vG2ZRsGOpDZ8tF6LgUxgdPz4Is8ChBVs+nqqFQRCkOd3/K+bSAGLoTR89iIOgcVa8Dt65tODwpVp+Lxt2UaBjuS2fLSei4FM4HU8+KMPQoRVrPq66lUEQpDnd/yvm0gBi+E0fPZiToHFGrA7eubTg8KVafi8bdlGgc7ktnx0XsuBTOB1PPijD0KEFaz6uupVBEKQp3f8r5tIAYvhdL03IsIEVaz6+uqVRIK')
+                audio.play().catch(() => { });
+
+                setTimeout(() => {
+                    result.innerHTML = '';
+                    isProcessing = false;
+                }, 5000);
+            } else {
+                throw new Error(data.error);
+            }
+        } catch (error) {
+            result.innerHTML = `
+                <div class="alert alert-danger">
+                    <div style="font-size: 2rem; margin-bottom: 0.5rem;">❌</div>
+                    <h5>Lỗi đổi quà</h5>
+                    <p class="mb-0">${error.message}</p>
+                </div>
+            `;
+            setTimeout(() => {
+                result.innerHTML = '';
+                isProcessing = false;
+            }, 3000);
+        }
+    }
+
+    // Start scanner when page loads
+    startScanner();
+</script>

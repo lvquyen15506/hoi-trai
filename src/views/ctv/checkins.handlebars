@@ -1,0 +1,117 @@
+<div class="container mt-4">
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <h2>📷 Check-in Gallery</h2>
+            <p class="text-muted">Xem ảnh check-in của khách hàng</p>
+        </div>
+        <div class="col-md-6 text-end">
+            <a href="/ctv/dashboard" class="btn btn-secondary">← Dashboard</a>
+        </div>
+    </div>
+
+    <div class="row g-3" id="galleryContainer">
+        {{#each checkins}}
+        <div class="col-md-4 col-lg-3 gallery-item-wrapper" data-checkin-id="{{this._id}}">
+            <div class="card h-100 shadow-sm gallery-card position-relative">
+                <div
+                    onclick="openImageModal('{{this.photoUrl}}', '{{formatDate this.createdAt}}', '{{this.userId.name}}')">
+                    <img src="{{this.photoUrl}}" class="card-img-top" alt="Check-in photo" loading="lazy"
+                        style="height: 250px; object-fit: cover; cursor: pointer;">
+                    <div class="card-body">
+                        <h6 class="card-title mb-1">{{this.userId.name}}</h6>
+                        <small class="text-muted">{{formatDate this.createdAt}}</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {{else}}
+        <div class="col-12">
+            <div class="alert alert-info text-center">
+                Chưa có check-in nào
+            </div>
+        </div>
+        {{/each}}
+    </div>
+</div>
+
+<!-- Image Modal -->
+<div class="modal fade" id="imageModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="imageModalTitle">Check-in Photo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img id="modalImage" src="" class="img-fluid rounded" alt="Full size photo">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                <a id="downloadBtn" href="#" download class="btn btn-primary">📥 Tải xuống</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .gallery-card {
+        transition: transform 0.3s, box-shadow 0.3s;
+        cursor: pointer;
+    }
+
+    .gallery-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2) !important;
+    }
+
+    #modalImage {
+        max-height: 70vh;
+    }
+
+    .selection-checkbox {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: 10;
+        background: white;
+        padding: 5px;
+        border-radius: 5px;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    }
+
+    .selection-checkbox input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+        cursor: pointer;
+    }
+
+    .gallery-card.selected {
+        border: 3px solid #0d6efd;
+        box-shadow: 0 0 15px rgba(13, 110, 253, 0.5) !important;
+    }
+</style>
+
+<script>
+    function openImageModal(photoUrl, date, name) {
+        const modal = new bootstrap.Modal(document.getElementById('imageModal'));
+        document.getElementById('modalImage').src = photoUrl;
+        document.getElementById('imageModalTitle').textContent = `${name} - ${date}`;
+
+        // Set download link
+        const downloadBtn = document.getElementById('downloadBtn');
+        const filename = `checkin_${name.replace(/\s+/g, '_')}_${date.replace(/[/:]/g, '-')}.jpg`;
+        downloadBtn.href = photoUrl;
+        downloadBtn.download = filename;
+
+        modal.show();
+    }
+
+    // Close modal with ESC key
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            const modalEl = document.getElementById('imageModal');
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            if (modal) modal.hide();
+        }
+    });
+</script>

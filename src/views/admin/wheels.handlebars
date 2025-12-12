@@ -1,0 +1,64 @@
+<div class="card">
+    <h1>Manage Wheels</h1>
+
+    <button class="btn btn-primary" onclick="showCreateForm()">+ Create New Wheel</button>
+
+    {{#each wheels}}
+    <div class="card" style="margin-top: 20px;">
+        <h2>{{name}}</h2>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Label</th>
+                        <th>Reward</th>
+                        <th>Weight</th>
+                        <th>Stock</th>
+                        <th>Active</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#each segments}}
+                    <tr>
+                        <td>{{label}}</td>
+                        <td>{{#if rewardId}}{{rewardId.name}}{{else}}-{{/if}}</td>
+                        <td>{{weight}}</td>
+                        <td>{{stock}}</td>
+                        <td>{{#if isActive}}✓{{else}}✗{{/if}}</td>
+                    </tr>
+                    {{/each}}
+                </tbody>
+            </table>
+        </div>
+
+        <button class="btn btn-danger" onclick="deleteWheel('{{_id}}')">Delete Wheel</button>
+    </div>
+    {{/each}}
+</div>
+
+<script>
+    function showCreateForm() {
+        alert('Use seed script or API to create wheels for MVP');
+    }
+
+    async function deleteWheel(id) {
+        if (!confirm('Are you sure?')) return;
+
+        try {
+            const res = await fetch(`/api/admin/wheels/${id}`, {
+                method: 'DELETE'
+            });
+
+            const result = await res.json();
+
+            if (result.success) {
+                location.reload();
+            } else {
+                alert('Error: ' + result.error);
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    }
+</script>

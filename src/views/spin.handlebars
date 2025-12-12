@@ -1,0 +1,190 @@
+<div class="card">
+    <div style="margin-bottom: 20px;">
+        <a href="/" class="btn btn-primary" style="width: 100%;">← Quay lại Trang chủ</a>
+    </div>
+
+    <h1 class="text-center">🎰 Spin the Wheel</h1>
+
+    <div style="text-align: center; margin: 20px 0;">
+        <p style="font-size: 24px; font-weight: 600; color: #667eea;">
+            Spins Available: {{spinsAvailable}}
+        </p>
+    </div>
+
+    {{#if wheel}}
+    <div id="wheelContainer" style="text-align: center; margin: 30px 0; position: relative;">
+        <!-- Arrow pointer at top -->
+        <div style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); z-index: 10;">
+            <svg width="40" height="40" viewBox="0 0 40 40">
+                <polygon points="20,35 10,5 20,10 30,5" fill="#ff4444" stroke="#cc0000" stroke-width="2" />
+            </svg>
+        </div>
+
+        <svg id="wheel" width="300" height="300" viewBox="0 0 300 300" style="margin: 0 auto; display: block;">
+            <circle cx="150" cy="150" r="140" fill="#f7fafc" stroke="#2d3748" stroke-width="2" />
+            <!-- Wheel segments will be drawn here -->
+        </svg>
+        <div style="margin-top: 20px;">
+            <button id="spinBtn" class="btn btn-primary">
+                🎰 SPIN NOW!
+            </button>
+        </div>
+    </div>
+
+    <div id="result" class="hidden"></div>
+    {{else}}
+    <div class="alert alert-error">
+        No wheel configured. Please contact admin.
+    </div>
+    {{/if}}
+</div>
+
+{{#if wheel}}
+<script>
+    const wheel = {{{ json wheel }}};
+    const spinBtn = document.getElementById('spinBtn');
+    const result = document.getElementById('result');
+
+    // Draw wheel segments (equally divided for display)
+    const svg = document.getElementById('wheel');
+    const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#f9ca24', '#6c5ce7', '#a29bfe'];
+
+    wheel.segments.forEach((segment, index) => {
+        const startAngle = (index / wheel.segments.length) * 2 * Math.PI;
+        const endAngle = ((index + 1) / wheel.segments.length) * 2 * Math.PI;
+        const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
+
+        const x1 = 150 + 140 * Math.cos(startAngle);
+        const y1 = 150 + 140 * Math.sin(startAngle);
+        const x2 = 150 + 140 * Math.cos(endAngle);
+        const y2 = 150 + 140 * Math.sin(endAngle);
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', `M 150 150 L ${x1} ${y1} A 140 140 0 ${largeArc} 1 ${x2} ${y2} Z`);
+        path.setAttribute('fill', colors[index % colors.length]);
+        path.setAttribute('stroke', 'white');
+        path.setAttribute('stroke-width', '2');
+        svg.appendChild(path);
+
+        // Add text
+        const textAngle = (startAngle + endAngle) / 2;
+        const textX = 150 + 80 * Math.cos(textAngle);
+        const textY = 150 + 80 * Math.sin(textAngle);
+
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', textX);
+        text.setAttribute('y', textY);
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('fill', 'white');
+        text.setAttribute('font-size', '12');
+        text.setAttribute('font-weight', 'bold');
+        text.textContent = segment.label;
+        svg.appendChild(text);
+    });
+
+    spinBtn.addEventListener('click', async () => {
+        try {
+            spinBtn.disabled = true;
+            spinBtn.textContent = '🎰 Spinning...';
+
+            const res = await fetch('/api/spins', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            });
+
+            const data = await res.json();
+
+            if (data.success) {
+                console.log('Spin result:', {
+                    segmentId: data.spin.segment.segmentId,
+                    reward: data.spin.reward?.name,
+                    allSegments: wheel.segments.map((s, i) => ({
+                        index: i,
+                        segmentId: s.segmentId,
+                        label: s.label
+                    }))
+                });
+
+                // Calculate which segment was selected (display evenly)
+                const segmentIndex = wheel.segments.findIndex(s => s.segmentId === data.spin.segment.segmentId);
+                console.log('Found segment index:', segmentIndex);
+
+                const segmentAngle = 360 / wheel.segments.length;
+                // Arrow points at top (12 o'clock), segments drawn from right (3 o'clock)
+                // Target the CENTER of the segment for clarity
+                const targetAngle = (segmentIndex * segmentAngle) + (segmentAngle / 2);
+
+                console.log('Rotation calculation:', {
+                    segmentIndex,
+                    segmentAngle,
+                    targetAngle
+                });
+
+                // Rotate wheel so target segment CENTER ends up at arrow (top = 270deg from start)
+                const totalRotation = 1440 + (270 - targetAngle); // 4 full spins + adjustment                // Animate wheel rotation with easing
+                svg.style.transition = 'transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
+                svg.style.transform = `rotate(${totalRotation}deg)`;
+
+                setTimeout(() => {
+                    const reward = data.spin.reward;
+                    const hasInventory = data.spin.hasInventory; // Check if inventory was created
+
+                    if (reward && hasInventory !== false) {
+                        // Real reward - show with inventory link
+                        result.innerHTML = `
+            <div class="alert alert-success">
+              <h2 style="margin-bottom: 8px;">🎉 Chúc mừng bạn!</h2>
+              <p style="margin: 12px 0; font-size: 16px;">Bạn đã trúng <strong>${reward.name}</strong></p>
+              <p class="text-sm" style="color: #2d3748;">${reward.description}</p>
+              <a href="/inventory" class="btn btn-success" style="margin-top: 16px;">Xem trong kho</a>
+            </div>
+          `;
+                    } else if (reward && hasInventory === false) {
+                        // Notification only - no inventory link
+                        result.innerHTML = `
+            <div class="alert alert-info">
+              <h2 style="margin-bottom: 8px;">🎉 Chúc mừng bạn!</h2>
+              <p style="margin: 12px 0; font-size: 16px;">Bạn đã trúng <strong>${reward.name}</strong></p>
+              <p class="text-sm" style="color: #2d3748;">${reward.description}</p>
+            </div>
+          `;
+                    } else {
+                        // No reward at all
+                        result.innerHTML = `
+            <div class="alert alert-info">
+              <h2 style="margin-bottom: 8px;">😊 ${data.spin.segment.label}</h2>
+              <p class="text-sm">Chúc bạn may mắn lần sau!</p>
+            </div>
+          `;
+                    }
+                    result.classList.remove('hidden');
+
+                    // Update spins count
+                    setTimeout(() => location.reload(), 3000);
+                }, 4000);
+            } else {
+                // Error - check if it's "No spins available"
+                if (data.error === 'No spins available') {
+                    result.innerHTML = `
+                        <div class="alert alert-error">
+                            <p>❌ Bạn đã hết lượt quay!</p>
+                            <p class="text-sm" style="margin: 12px 0;">Check-in để nhận thêm lượt quay miễn phí</p>
+                            <a href="/checkin" class="btn btn-primary" style="margin-top: 8px;">📸 Check-in Now</a>
+                        </div>
+                    `;
+                } else {
+                    result.innerHTML = `<div class="alert alert-error">❌ ${data.error}</div>`;
+                }
+                result.classList.remove('hidden');
+                spinBtn.disabled = false;
+                spinBtn.textContent = '🎰 SPIN NOW!';
+            }
+        } catch (error) {
+            result.innerHTML = `<div class="alert alert-error">❌ ${error.message}</div>`;
+            result.classList.remove('hidden');
+            spinBtn.disabled = false;
+            spinBtn.textContent = '🎰 SPIN NOW!';
+        }
+    });
+</script>
+{{/if}}

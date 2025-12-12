@@ -1,0 +1,259 @@
+<div class="container mt-4">
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <h2>👥 Quản lý người dùng</h2>
+        </div>
+        <div class="col-md-6 text-end">
+            <a href="/admin/dashboard" class="btn btn-secondary">← Dashboard</a>
+        </div>
+    </div>
+
+    <!-- Filter Section -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Tìm kiếm</label>
+                    <input type="text" id="searchInput" class="form-control" placeholder="Tên, email, username...">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Lọc theo role</label>
+                    <select id="roleFilter" class="form-select">
+                        <option value="">Tất cả</option>
+                        <option value="admin">👑 Admin</option>
+                        <option value="ctv">👥 CTV</option>
+                        <option value="user">👤 User</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button id="searchBtn" class="btn btn-primary w-100">🔍 Tìm kiếm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="card">
+        <div class="card-body">
+            <div id="loadingSpinner" class="text-center py-5" style="display: none;">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+            </div>
+
+            <div id="usersTable">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Tên</th>
+                                <th>Email/Username</th>
+                                <th>Role</th>
+                                <th>Ngày tạo</th>
+                                <th>Hành động</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersTableBody">
+                            <tr>
+                                <td colspan="5" class="text-center text-muted">Nhấn "Tìm kiếm" để hiển thị người dùng
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Role Change Modal -->
+<div class="modal fade" id="roleModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Thay đổi quyền</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Thay đổi quyền cho: <strong id="targetUserName"></strong></p>
+                <p class="text-muted small" id="targetUserEmail"></p>
+
+                <div class="mb-3">
+                    <label class="form-label">Quyền hiện tại: <strong id="currentRole"></strong></label>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Quyền mới</label>
+                    <select id="newRole" class="form-select">
+                        <option value="user">👤 User - Người dùng thông thường</option>
+                        <option value="ctv">👥 CTV - Cộng tác viên</option>
+                    </select>
+                </div>
+
+                <div class="alert alert-warning">
+                    <small>⚠️ Thấy đổi quyền sẽ ảnh hưởng đến khả năng truy cập của người dùng. Quyền Admin chỉ có thể
+                        thay đổi trực tiếp trong CSDL.</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" id="confirmRoleChange" class="btn btn-primary">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .role-badge {
+        padding: 0.35em 0.65em;
+        font-size: 0.875em;
+        border-radius: 0.25rem;
+    }
+
+    .role-admin {
+        background-color: #dc3545;
+        color: white;
+    }
+
+    .role-ctv {
+        background-color: #0d6efd;
+        color: white;
+    }
+
+    .role-user {
+        background-color: #6c757d;
+        color: white;
+    }
+</style>
+
+<script>
+    let currentUserId = null;
+    let currentUserData = null;
+
+    // Search users
+    async function searchUsers() {
+        const search = document.getElementById('searchInput').value;
+        const role = document.getElementById('roleFilter').value;
+
+        const spinner = document.getElementById('loadingSpinner');
+        const tbody = document.getElementById('usersTableBody');
+
+        spinner.style.display = 'block';
+        tbody.innerHTML = '';
+
+        try {
+            const params = new URLSearchParams();
+            if (search) params.append('search', search);
+            if (role) params.append('role', role);
+
+            const response = await fetch(`/api/admin/users?${params}`);
+            const data = await response.json();
+
+            if (!data.users || data.users.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Không tìm thấy người dùng</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.users.map(user => {
+                const roleIcon = user.role === 'admin' ? '👑' : user.role === 'ctv' ? '👥' : '👤';
+                const roleClass = `role-${user.role || 'user'}`;
+                const roleName = user.role === 'admin' ? 'Admin' : user.role === 'ctv' ? 'CTV' : 'User';
+                const date = new Date(user.createdAt).toLocaleDateString('vi-VN');
+
+                return `
+                <tr>
+                    <td>${user.name || 'N/A'}</td>
+                    <td>
+                        ${user.email || user.username || 'N/A'}
+                        ${user.username ? `<br><small class="text-muted">@${user.username}</small>` : ''}
+                    </td>
+                    <td><span class="role-badge ${roleClass}">${roleIcon} ${roleName}</span></td>
+                    <td>${date}</td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" onclick="openRoleModal('${user._id}', '${user.name}', '${user.email || user.username}', '${user.role || 'user'}')">
+                            Đổi quyền
+                        </button>
+                    </td>
+                </tr>
+            `;
+            }).join('');
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Lỗi khi tải danh sách người dùng');
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Lỗi khi tải dữ liệu</td></tr>';
+        } finally {
+            spinner.style.display = 'none';
+        }
+    }
+
+    // Open role change modal
+    function openRoleModal(userId, name, email, currentRole) {
+        currentUserId = userId;
+        currentUserData = { name, email, currentRole: currentRole || 'user' };
+
+        document.getElementById('targetUserName').textContent = name;
+        document.getElementById('targetUserEmail').textContent = email;
+
+        const roleIcon = currentRole === 'admin' ? '👑' : currentRole === 'ctv' ? '👥' : '👤';
+        const roleName = currentRole === 'admin' ? 'Admin' : currentRole === 'ctv' ? 'CTV' : 'User';
+        document.getElementById('currentRole').textContent = `${roleIcon} ${roleName}`;
+
+        document.getElementById('newRole').value = currentRole || 'user';
+
+        const modal = new bootstrap.Modal(document.getElementById('roleModal'));
+        modal.show();
+    }
+
+    // Confirm role change
+    document.getElementById('confirmRoleChange').addEventListener('click', async () => {
+        const newRole = document.getElementById('newRole').value;
+
+        if (newRole === currentUserData.currentRole) {
+            alert('Quyền mới giống quyền hiện tại');
+            return;
+        }
+
+        const confirmBtn = document.getElementById('confirmRoleChange');
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Đang xử lý...';
+
+        try {
+            const response = await fetch(`/api/admin/users/${currentUserId}/role`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ role: newRole })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Failed to update role');
+            }
+
+            alert(`✅ Đã cập nhật quyền thành công!\n${data.user.name}: ${data.user.oldRole} → ${data.user.newRole}`);
+
+            // Close modal
+            bootstrap.Modal.getInstance(document.getElementById('roleModal')).hide();
+
+            // Refresh users list
+            searchUsers();
+        } catch (error) {
+            console.error('Error:', error);
+            alert('❌ ' + error.message);
+        } finally {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = 'Xác nhận';
+        }
+    });
+
+    // Event listeners
+    document.getElementById('searchBtn').addEventListener('click', searchUsers);
+    document.getElementById('searchInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') searchUsers();
+    });
+
+    // Load all users on page load
+    searchUsers();
+</script>

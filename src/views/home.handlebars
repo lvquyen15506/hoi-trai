@@ -1,0 +1,141 @@
+<div class="card text-center">
+    <div class="user-header">
+        {{#if user}}
+        {{#if (eq user.type "account")}}
+        <div class="user-welcome"
+            style="display: flex; align-items: center; justify-content: space-between; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 16px 20px; border-radius: 12px; margin-bottom: 20px;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <span style="font-size: 18px; font-weight: 600; color: white;">👋 Xin chào, {{user.name}}!</span>
+                {{#if user.role}}
+                {{#if (eq user.role "admin")}}
+                <a href="/admin/dashboard" class="role-badge admin"
+                    style="background: #ffd700; color: #000; padding: 4px 12px; border-radius: 20px; text-decoration: none; font-size: 14px; font-weight: 600;">👑
+                    Admin</a>
+                {{else if (eq user.role "ctv")}}
+                <a href="/ctv/dashboard" class="role-badge ctv"
+                    style="background: #48bb78; color: white; padding: 4px 12px; border-radius: 20px; text-decoration: none; font-size: 14px; font-weight: 600;">👥
+                    CTV</a>
+                {{/if}}
+                {{/if}}
+            </div>
+            <button onclick="logout()" class="btn-logout-small"
+                style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 14px; transition: all 0.3s;"
+                onmouseover="this.style.background='rgba(255,255,255,0.3)'"
+                onmouseout="this.style.background='rgba(255,255,255,0.2)'">Đăng xuất</button>
+        </div>
+        {{else}}
+        <!-- Guest user -->
+        <div class="guest-actions">
+            <span class="guest-label">🎮 Đang chơi như khách</span>
+            <a href="/auth" class="btn-auth">Đăng nhập / Đăng ký</a>
+        </div>
+        {{/if}}
+        {{else}}
+        <a href="/auth" class="btn-auth">Đăng nhập / Đăng ký</a>
+        {{/if}}
+    </div>
+
+    <h1>🎉 Event Check-in</h1>
+    <p class="text-sm" style="margin: 16px 0;">Check-in every 60 minutes to earn spins and win amazing prizes!</p>
+
+    <a href="/checkin" class="btn btn-primary">📸 Check-in Now</a>
+    <a href="/spin" class="btn btn-purple">🎰 Spin the Wheel</a>
+    <a href="/inventory" class="btn btn-success">🎁 My Inventory</a>
+    <a href="/history" class="btn btn-gray">📜 History</a>
+</div>
+
+<style>
+    .user-header {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .user-welcome {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+        color: #555;
+    }
+
+    .guest-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .guest-label {
+        font-size: 13px;
+        color: #999;
+        background: #f5f5f5;
+        padding: 6px 12px;
+        border-radius: 12px;
+    }
+
+    .role-badge {
+        padding: 4px 12px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: transform 0.2s;
+    }
+
+    .role-badge:hover {
+        transform: translateY(-2px);
+    }
+
+    .role-badge.admin {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+    }
+
+    .role-badge.ctv {
+        background: #ffd700;
+        color: #333;
+    }
+
+    .btn-auth {
+        padding: 8px 16px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        text-decoration: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        transition: transform 0.2s;
+    }
+
+    .btn-auth:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-logout-small {
+        padding: 4px 12px;
+        background: #f44336;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        font-size: 12px;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+    .btn-logout-small:hover {
+        background: #d32f2f;
+        transform: translateY(-1px);
+    }
+</style>
+
+<script>
+    async function logout() {
+        if (confirm('Bạn có chắc muốn đăng xuất?')) {
+            await fetch('/auth/logout', { method: 'POST' })
+            window.location.reload()
+        }
+    }
+</script>
